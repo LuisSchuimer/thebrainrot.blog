@@ -13,10 +13,9 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
     styling_types,
     data_types
 )
-from thebrainrot_blog.utils import search_in_tree
 
 def get_next_line(path: tree_node, index: int = 0) -> tuple[line | None, tree_node]:
-    if (found_line := search_in_tree(path=path, to_find_index=index)) != None:
+    if (found_line := path.search_in_tree(path=path, to_find_index=index)) != None:
         return (found_line, path)
     
     return (None, path)

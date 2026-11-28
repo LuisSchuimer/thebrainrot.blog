@@ -88,7 +88,7 @@ class line:
 @dataclass
 class tree_node:
     parent: Union[tree_node, None] = None                   # pointer reference to parent node
-    styling_type: Union[piece_types, None] = None           # Mulitpline styling type represented
+    styling_type: Union[piece_types, None] = None           # Multiline styling type represented
     start_index: int = 0                                    # index where the multiline object starts
     end_index: Union[int, None] = None                      # index where multiline object ends (if not none -> tree node closed)
     indexes: list[int] = field(default_factory=list[int])    # list of all indexes
@@ -105,6 +105,18 @@ class tree_node:
             if child.end_index is not None and child.end_index >= curr_line_count: continue
             return (data_types.NODE, child)
         return (data_types.NONE, None)
+
+    "Finds a node in a given tree node with index"
+    def search_in_tree(self, path: tree_node, to_find_index: int) -> line | None:
+        if found_line := path.child_lines.get(to_find_index): return found_line
+        for node in path.child_nodes:
+            if to_find_index not in node.indexes: continue
+            elif to_find_index in node.indexes and (found_line := node.child_lines.get(to_find_index)): return found_line
+            else: 
+                child_search = self.search_in_tree(path=node, to_find_index=to_find_index)
+                if child_search: return child_search
+                else: continue
+        return None
 
     def add_node(self, path: tree_node, node_styling_type: piece_types, node_start_index: int) -> tree_node:
         path.child_nodes.append(tree_node(

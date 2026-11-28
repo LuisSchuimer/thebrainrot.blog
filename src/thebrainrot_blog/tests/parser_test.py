@@ -308,6 +308,38 @@ class ParserTester(unittest.TestCase):
             for reference_link in params[0]: test_article.reference_links[reference_link] = piece(style_type=piece_types.DUMMY)
             self.assertIs(params[1], len(construct_line(line_content, test_article).styling[styling_types.SPECIFIC]) != 0, f"({line_content})")
 
+    def test_tree_search(self):
+        """
+        Tests if the tree_search function can find the correct line corresponding
+        to the index in the article tree
+        """
+        test_cases: list[Tuple[tree_node, int, line]] = [
+            (tree_node(
+                styling_type=piece_types.BOLD, 
+                child_lines={0: line(article_line=0)}), 
+                0, line(article_line=0)
+            ),
+            (tree_node(
+                styling_type=piece_types.BOLD, 
+                indexes=[0,1,2],
+                child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
+                child_lines={0: line(article_line=0), 1: line(article_line=1)}),
+                2, line(article_line=2)
+            ),
+            (tree_node(
+                styling_type=piece_types.BOLD, 
+                indexes=[0,1,2],
+                child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
+                child_lines={0: line(article_line=0), 1: line(article_line=1)}),
+                1, line(article_line=1)
+            ),
+        ]
+
+        for (tree, to_find, expected_line) in test_cases:
+            out = tree.search_in_tree(path=tree, to_find_index=to_find)
+            if out is None: self.assertEqual(1,2, "Expected line was not found in tree"); continue
+            self.assertEqual(out.article_line, expected_line.article_line)
+
     def test_get_child_node(self):
         """
         Tests if the correct tree node is returned when given a current line index
