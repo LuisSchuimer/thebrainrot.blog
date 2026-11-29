@@ -107,13 +107,13 @@ class tree_node:
         return (data_types.NONE, None)
 
     "Finds a node in a given tree node with index"
-    def search_in_tree(self, path: tree_node, to_find_index: int) -> line | None:
-        if found_line := path.child_lines.get(to_find_index): return found_line
-        for node in path.child_nodes:
+    def search_in_tree(self, to_find_index: int) -> line | None:
+        if found_line := self.child_lines.get(to_find_index): return found_line
+        for node in self.child_nodes:
             if to_find_index not in node.indexes: continue
             elif to_find_index in node.indexes and (found_line := node.child_lines.get(to_find_index)): return found_line
             else: 
-                child_search = self.search_in_tree(path=node, to_find_index=to_find_index)
+                child_search = node.search_in_tree(to_find_index=to_find_index)
                 if child_search: return child_search
                 else: continue
         return None

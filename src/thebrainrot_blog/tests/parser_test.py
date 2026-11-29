@@ -336,7 +336,7 @@ class ParserTester(unittest.TestCase):
         ]
 
         for (tree, to_find, expected_line) in test_cases:
-            out = tree.search_in_tree(path=tree, to_find_index=to_find)
+            out = tree.search_in_tree(to_find_index=to_find)
             if out is None: self.assertEqual(1,2, "Expected line was not found in tree"); continue
             self.assertEqual(out.article_line, expected_line.article_line)
 
