@@ -29,10 +29,6 @@ def index_offset(to_be_offset: Tuple[int,int], indexes: list[Tuple[int,int]], re
             to_be_offset = (to_be_offset[0] - offset, to_be_offset[1] - offset) 
     return to_be_offset
 
-"Finds a node in a given tree node with index"
-#! Test this
-
-
 "Checks if user is logged in and returns the login state"
 def logged_in() -> bool | None:
     if not (jwt_token := request.cookies.get("jwt_token")): return False
