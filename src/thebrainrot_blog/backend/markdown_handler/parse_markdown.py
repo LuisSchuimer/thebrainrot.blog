@@ -134,6 +134,7 @@ class tree_node:
 class article:
     "line tree construct"
     article_tree: tree_node = field(default_factory=tree_node)
+    line_count: int = field(default=0)
     reference_links: dict[str, piece] = field(default_factory=dict[str, piece])
 
     def close_unused_tree_nodes(self, curr_line_count: int, path: Union[tree_node, None] = None) -> bool:
@@ -283,7 +284,7 @@ def parse(markdown_article_path: str) -> article | None:
         markdown_file: list[str] = [line_content.replace("\n", "") for line_content in article_file]
 
     for count, current_line in enumerate(markdown_file): 
-        constructed_line = construct_line(current_line, current_article)
+        constructed_line = construct_line(line_content=current_line, current_article=current_article, article_line=count)
 
         curr_path: tree_node = current_article.article_tree
 
@@ -300,10 +301,12 @@ def parse(markdown_article_path: str) -> article | None:
                 curr_path.add_index(curr_line_index=count)
 
         curr_path.child_lines[count] = constructed_line
+        current_article.line_count = count
+        
         current_article.close_unused_tree_nodes(curr_line_count=count)
 
     return current_article
 
 if __name__ == "__main__":
-    out = construct_line(line_content="**Test *message* here**")
+    out = parse(markdown_article_path="./src/thebrainrot_blog/tests/testdata/article_tree_test1.md")
     print(out)
