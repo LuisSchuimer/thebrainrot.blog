@@ -107,16 +107,18 @@ class tree_node:
         return (data_types.NONE, None)
 
     "Finds a node in a given tree node with index"
-    def search_in_tree(self, to_find_index: int) -> line | None:
-        if found_line := self.child_lines.get(to_find_index): return found_line
+    def search_in_tree(self, to_find_index: int, path: list[piece_types | None] | None = None) -> tuple[line | None, list[piece_types | None]]:
+        current_path = (path or []) + [self.styling_type]
+        if (found_line := self.child_lines.get(to_find_index)) is not None:
+            return found_line, current_path
         for node in self.child_nodes:
             if to_find_index not in node.indexes: continue
-            elif to_find_index in node.indexes and (found_line := node.child_lines.get(to_find_index)): return found_line
-            else: 
-                child_search = node.search_in_tree(to_find_index=to_find_index)
-                if child_search: return child_search
-                else: continue
-        return None
+            child_search = node.search_in_tree(
+                to_find_index=to_find_index,
+                path=current_path,
+            )
+            if child_search[0] is not None: return child_search
+        return None, []
 
     def add_node(self, path: tree_node, node_styling_type: piece_types, node_start_index: int) -> tree_node:
         path.child_nodes.append(tree_node(
@@ -302,11 +304,16 @@ def parse(markdown_article_path: str) -> article | None:
 
         curr_path.child_lines[count] = constructed_line
         current_article.line_count = count
-        
+
         current_article.close_unused_tree_nodes(curr_line_count=count)
 
     return current_article
 
 if __name__ == "__main__":
-    out = parse(markdown_article_path="./src/thebrainrot_blog/tests/testdata/article_tree_test1.md")
-    print(out)
+    #out = parse(markdown_article_path="./src/thebrainrot_blog/tests/testdata/article_tree_test1.md")
+    #print(out)
+    print(tree_node(
+                styling_type=piece_types.BOLD, 
+                indexes=[0,1,2],
+                child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
+                child_lines={0: line(article_line=0), 1: line(article_line=1)}).search_in_tree(to_find_index=2))

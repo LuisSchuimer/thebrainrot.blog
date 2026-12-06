@@ -313,32 +313,36 @@ class ParserTester(unittest.TestCase):
         Tests if the tree_search function can find the correct line corresponding
         to the index in the article tree
         """
-        test_cases: list[Tuple[tree_node, int, line]] = [
+        test_cases: list[Tuple[tree_node, int, line, list[piece_types | None]]] = [
             (tree_node(
                 styling_type=piece_types.BOLD, 
                 child_lines={0: line(article_line=0)}), 
-                0, line(article_line=0)
+                0, line(article_line=0), [piece_types.BOLD]
             ),
             (tree_node(
                 styling_type=piece_types.BOLD, 
                 indexes=[0,1,2],
                 child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
                 child_lines={0: line(article_line=0), 1: line(article_line=1)}),
-                2, line(article_line=2)
+                2, line(article_line=2), [piece_types.BOLD, piece_types.BULLET]
             ),
             (tree_node(
                 styling_type=piece_types.BOLD, 
                 indexes=[0,1,2],
                 child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
                 child_lines={0: line(article_line=0), 1: line(article_line=1)}),
-                1, line(article_line=1)
+                1, line(article_line=1), [piece_types.BOLD]
             ),
         ]
 
-        for (tree, to_find, expected_line) in test_cases:
-            out = tree.search_in_tree(to_find_index=to_find)
-            if out is None: self.assertEqual(1,2, "Expected line was not found in tree"); continue
-            self.assertEqual(out.article_line, expected_line.article_line)
+        for (tree, to_find, expected_line, expected_path) in test_cases:
+            with self.subTest(to_find_index=to_find, expected_path=expected_path):
+                out = tree.search_in_tree(to_find_index=to_find)
+                self.assertIsNotNone(out[0], "Expected line was not found in tree")
+                if out[0] is None:
+                    continue
+                self.assertEqual(out[0].article_line, expected_line.article_line)
+                self.assertEqual(out[1], expected_path, "Unexpected styling path returned")
 
     def test_get_child_node(self):
         """
