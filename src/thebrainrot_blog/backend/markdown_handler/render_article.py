@@ -1,4 +1,3 @@
-from os import path
 from typing import Union, Tuple
 
 from thebrainrot_blog.backend.markdown_handler.parse_markdown import (
@@ -14,22 +13,30 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
     data_types
 )
 
-def get_next_line(path: tree_node, index: int = 0) -> tuple[line | None, tree_node]:
-    if (found_line := path.search_in_tree(path=path, to_find_index=index)) != None:
-        return (found_line, path)
-    
-    return (None, path)
+def construct_line(parsed_line: line) -> str:
+    line_out: str = str()
+
+    return line_out
+
+
 
 def render(markdown_path: str) -> None | str:
     html_out: str = str()
-    if not path.isfile(markdown_path): return None
 
-    article_out: Union[article, None] = parse(markdown_article_path=markdown_path)
-    if article_out is None: return article_out
+    parser_out: Union[article, None] = parse(markdown_article_path=markdown_path)
+    if parser_out is None: return parser_out
 
     open_styles: dict[styling_types, list[Tuple[piece_types, int]]] = {
         styling_types.GLOBAL: list(),
         styling_types.SPECIFIC: list()
     }
+
+    for line_count in range(parser_out.line_count):
+        parsed_line = parser_out.article_tree.search_in_tree(to_find_index=line_count)
+        if not parsed_line[0]: continue
+        print(parsed_line[0].content)
+        print(parsed_line[1])
+
+        html_out += construct_line(parsed_line=parsed_line[0])
 
     return html_out
