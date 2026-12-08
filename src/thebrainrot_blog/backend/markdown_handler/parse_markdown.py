@@ -25,24 +25,25 @@ class piece:
         index: Union[Tuple[int, int], None] = None,
         data: dict[data_types, Union[str, int, bool]] = dict()
     ):
-        self.style_type = style_type
-        self.index = index
-        self.data = data
+        self.style_type = style_type                            # style type used in piece
+        self.index = index                                      # indexes used (inside line.content) (when global piece -> None)
+        self.data = data                                        # data specific to the styling piece
 
 class line:
     def __init__(self,
         content: str = "",
         article_line: int = 0
     ):
-        self.content: str = content
-        self.article_line: int = article_line
-        self.data: dict[data_types, Union[str, int]] = dict()
-        self.styling: dict[styling_types, list[piece]] = {
+        self.content: str = content                             # content of line (later without styling seq)
+        self.article_line: int = article_line                   # line count inside parent article
+        self.data: dict[data_types, Union[str, int]] = dict()   # additional data the line can hold (eg. task check)
+        self.styling: dict[styling_types, list[piece]] = {      # all styling options used in the line (holds piece class)
             styling_types.GLOBAL: list(),
             styling_types.SPECIFIC: list(),
         }
 
     def delete_indexes_from_content(self, *indexes: Tuple[int,int]) -> None:
+        "Delete multiple styleing seq's from the lines content -> offsetting previous styling indexes"
         for index in indexes: 
             for styling_type in self.styling[styling_types.SPECIFIC]:
                 if styling_type.index is None: continue
@@ -54,7 +55,7 @@ class line:
             piece_type: piece_types, 
             index: Union[Tuple[int, int], None] = None, 
             data: dict[data_types, Union[str, int, bool]] = dict()) -> bool:
-
+        "Append a new styling piece to a part of line content"
         if piece_type in piece_seqences[styling_types.GLOBAL].keys():
             self.styling[styling_types.GLOBAL].append(piece(style_type=piece_type, data=data))
             return True
@@ -68,8 +69,8 @@ class line:
                 return True
             return False
 
-    # Looks at previous styling sequences used and evaluates which styling types are not further usable in a line
     def invalid_global_styling_sequences(self) -> list[Union[piece_types,None]]:
+        "Looks at previous styling sequences used and evaluates which styling types are not further usable in a line"
         for styling_type in [elem.style_type for elem in self.styling[styling_types.GLOBAL]]:
             match styling_type:
                 case piece_types.TITLE | piece_types.TASK | piece_types.HORIZONTAL_RULES:
@@ -98,6 +99,7 @@ class tree_node:
     child_lines: dict[int, line] = field(default_factory= dict[int, line])
 
     def get_child_node(self, curr_line_count: int, styling_type: piece_types, find_only_closed: bool = False) -> Tuple[data_types, Union['tree_node', None]]:
+        "Finds a specified child node based on its style type and if it is open or not"
         for child in [node for node in self.child_nodes
                 if node.start_index < curr_line_count and node.end_index is (not None if find_only_closed else None)
                 and styling_type == node.styling_type
@@ -106,8 +108,8 @@ class tree_node:
             return (data_types.NODE, child)
         return (data_types.NONE, None)
 
-    "Finds a node in a given tree node with index"
     def search_in_tree(self, to_find_index: int, path: list[piece_types | None] | None = None) -> tuple[line | None, list[piece_types | None]]:
+        "Finds a node in a given tree node with index"
         current_path = (path or []) + [self.styling_type]
         if (found_line := self.child_lines.get(to_find_index)) is not None:
             return found_line, current_path
@@ -121,6 +123,7 @@ class tree_node:
         return None, []
 
     def add_node(self, path: tree_node, node_styling_type: piece_types, node_start_index: int) -> tree_node:
+        "Add a new child node to tree node"
         path.child_nodes.append(tree_node(
             styling_type=node_styling_type,
             start_index=node_start_index,
@@ -129,17 +132,19 @@ class tree_node:
         return path.child_nodes[-1]
 
     def add_index(self, curr_line_index: int) -> None:
+        "Add index that is saved within the node itself or within child nodes"
         if curr_line_index not in self.indexes:
             self.indexes.append(curr_line_index)
 
 @dataclass
 class article:
     "line tree construct"
-    article_tree: tree_node = field(default_factory=tree_node)
-    line_count: int = field(default=0)
-    reference_links: dict[str, piece] = field(default_factory=dict[str, piece])
+    article_tree: tree_node = field(default_factory=tree_node)                  # article tree structure as specified in tree node class
+    line_count: int = field(default=0)                                          # total line count
+    reference_links: dict[str, piece] = field(default_factory=dict[str, piece]) # all reference links that can exist in an article (urls or document links)
 
     def close_unused_tree_nodes(self, curr_line_count: int, path: Union[tree_node, None] = None) -> bool:
+        "Close all open tree nodes where no current line was appended"
         for node in (path if path is not None else self.article_tree).child_nodes: 
             if node.parent is None or node.end_index is not None: continue
 
@@ -151,6 +156,7 @@ class article:
     def reference_link_exists(self, reference: str) -> bool: return reference in self.reference_links.keys()
 
 def construct_line(line_content: str, current_article: article = article(), article_line: int = 0) -> line:
+    "parses the given line content and creates a line class"
     current_line: line = line(article_line=article_line)
 
     current_line_content_list: list[str] = line_content.split()
@@ -193,6 +199,7 @@ def construct_line(line_content: str, current_article: article = article(), arti
             prev_seq: Union[list[Tuple[int,int]], None] = None,
             indexes_to_delete: Union[list[Tuple[int,int]], None] = None,
         ) -> list[Tuple[int,int]]:
+        "Handle a new styling piece (to reduce code repretition)"
 
         current_line.append_styling_piece(
             piece_type=current_styling_pattern,
@@ -279,6 +286,7 @@ def construct_line(line_content: str, current_article: article = article(), arti
     return current_line
 
 def parse(markdown_article_path: str) -> article | None:
+    "parses the given markdown file and converts it into an article class"
     current_article: article = article()
     if not path.isfile(markdown_article_path): return None
 
@@ -310,10 +318,10 @@ def parse(markdown_article_path: str) -> article | None:
     return current_article
 
 if __name__ == "__main__":
-    #out = parse(markdown_article_path="./src/thebrainrot_blog/tests/testdata/article_tree_test1.md")
-    #print(out)
-    print(tree_node(
-                styling_type=piece_types.BOLD, 
-                indexes=[0,1,2],
-                child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
-                child_lines={0: line(article_line=0), 1: line(article_line=1)}).search_in_tree(to_find_index=2))
+    out = parse(markdown_article_path="README.md")
+    print(out)
+    #print(tree_node(
+    #            styling_type=piece_types.BOLD, 
+    #            indexes=[0,1,2],
+    #            child_nodes=[tree_node(styling_type=piece_types.BULLET, indexes=[2], child_lines={2: line(article_line=2)})],
+    #            child_lines={0: line(article_line=0), 1: line(article_line=1)}).search_in_tree(to_find_index=2))
