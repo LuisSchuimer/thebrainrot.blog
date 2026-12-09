@@ -13,6 +13,7 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
     data_types
 )
 
+
 def construct_line(parsed_line: line) -> str:
     line_out: str = str()
 
@@ -26,15 +27,12 @@ def render(markdown_path: str) -> None | str:
     parser_out: Union[article, None] = parse(markdown_article_path=markdown_path)
     if parser_out is None: return parser_out
 
-    open_styles: dict[styling_types, list[Tuple[piece_types, int]]] = {
-        styling_types.GLOBAL: list(),
-        styling_types.SPECIFIC: list()
-    }
+    open_global_styles: list[piece_types] = list()
 
     for line_count in range(parser_out.line_count):
         parsed_line = parser_out.article_tree.search_in_tree(to_find_index=line_count)
-        if not parsed_line[0]: continue
-        print(parsed_line[0].content)
+        if parsed_line[0] is None: continue
+
         print(parsed_line[1])
 
         html_out += construct_line(parsed_line=parsed_line[0])

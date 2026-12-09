@@ -108,9 +108,9 @@ class tree_node:
             return (data_types.NODE, child)
         return (data_types.NONE, None)
 
-    def search_in_tree(self, to_find_index: int, path: list[piece_types | None] | None = None) -> tuple[line | None, list[piece_types | None]]:
+    def search_in_tree(self, to_find_index: int, path: list[piece_types] | None = None) -> tuple[line | None, list[piece_types]]:
         "Finds a node in a given tree node with index"
-        current_path = (path or []) + [self.styling_type]
+        current_path = (path or []) + ([self.styling_type] if self.styling_type is not None else [])
         if (found_line := self.child_lines.get(to_find_index)) is not None:
             return found_line, current_path
         for node in self.child_nodes:
