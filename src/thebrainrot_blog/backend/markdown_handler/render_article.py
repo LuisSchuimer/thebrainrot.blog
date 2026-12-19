@@ -13,13 +13,10 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
     data_types
 )
 
-
 def construct_line(parsed_line: line) -> str:
     line_out: str = str()
 
     return line_out
-
-
 
 def render(markdown_path: str) -> None | str:
     html_out: str = str()
@@ -30,11 +27,17 @@ def render(markdown_path: str) -> None | str:
     open_global_styles: list[piece_types] = list()
 
     for line_count in range(parser_out.line_count):
-        parsed_line = parser_out.article_tree.search_in_tree(to_find_index=line_count)
-        if parsed_line[0] is None: continue
+        parsed_line, this_open_styles = parser_out.article_tree.search_in_tree(to_find_index=line_count)
+        if parsed_line is None: continue
 
-        print(parsed_line[1])
+        # Closing multiline styles
+        for to_be_closed in [style for style in this_open_styles if style not in open_global_styles]:
+            html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}>" # Take html tag for first option (because options are irrelevant)
+        # Open multiline styles
+        for to_be_opened in [style for style in open_global_styles if style not in this_open_styles]:
+            html_out += f"<{piece_styles[styling_types.MULTILINE][to_be_opened][0][0]} class='{piece_styles[styling_types.GLOBAL][to_be_opened][0][1]}'>" # Only take first because no multline styling has options
 
-        html_out += construct_line(parsed_line=parsed_line[0])
+        html_out += construct_line(parsed_line=parsed_line)
 
+    print(html_out)
     return html_out

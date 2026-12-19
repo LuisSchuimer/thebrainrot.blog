@@ -16,6 +16,8 @@
 - [x] ~~Write tests for tree structure~~
 - [x] ~~Think about data structures for new handler_config file~~
 - [ ] **Make code more elegant and fast** -> Look at new render system structure
+  - **TODO: Architecture change**
+    - Multiline bulletpoint opening can have a different tag for opening/closing than the one for the line itself (eg. bullet point) 
 - Add support for more styling types
   - [x] Highlight (==)
   - [x] Strikethrough (~~) 

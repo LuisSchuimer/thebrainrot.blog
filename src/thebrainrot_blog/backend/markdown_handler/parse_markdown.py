@@ -69,7 +69,7 @@ class line:
                 return True
             return False
 
-    def invalid_global_styling_sequences(self) -> list[Union[piece_types,None]]:
+    def invalid_global_styling_sequences(self) -> list[Union[piece_types, None]]:
         "Looks at previous styling sequences used and evaluates which styling types are not further usable in a line"
         for styling_type in [elem.style_type for elem in self.styling[styling_types.GLOBAL]]:
             match styling_type:
