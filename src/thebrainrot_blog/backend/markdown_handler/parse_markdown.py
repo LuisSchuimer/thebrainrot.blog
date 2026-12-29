@@ -311,7 +311,7 @@ def parse(markdown_article_path: str) -> article | None:
                 curr_path.add_index(curr_line_index=count)
 
         curr_path.child_lines[count] = constructed_line
-        current_article.line_count = count
+        current_article.line_count = count + 1
 
         current_article.close_unused_tree_nodes(curr_line_count=count)
 
