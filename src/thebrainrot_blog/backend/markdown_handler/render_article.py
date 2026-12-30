@@ -1,22 +1,62 @@
-from typing import Union, Tuple
+from typing import Union
 
 from thebrainrot_blog.backend.markdown_handler.parse_markdown import (
     parse, 
     article,
-    line,
-    tree_node
+    line
 )
 from thebrainrot_blog.backend.markdown_handler.handler_config import (
     piece_styles,
     piece_types,
-    styling_types,
-    data_types
+    styling_types
 )
+from thebrainrot_blog.utils import compare_styling_lists, index_offset
+
+def update_specific_style_indexes(added_indexes: list[tuple[int, int]], parsed_line: line):
+    for index in [styling.index for styling in parsed_line.styling[styling_types.SPECIFIC]]:
+        if index is None: continue
+        index = index_offset(to_be_offset=index, indexes=added_indexes, removal=False)
+        print(index)
 
 def construct_line(parsed_line: line) -> str:
-    line_out: str = parsed_line.content
+    open_global_styles: list[str] = list()
+    line_out: str = str()
 
-    return f"<p>{line_out}</p>"
+    for global_styling in [
+            styling for styling in parsed_line.styling[styling_types.GLOBAL] 
+            if styling.style_type in piece_styles[styling_types.GLOBAL].keys()
+        ]:
+        for html_tag, styling_class, condition in piece_styles[styling_types.GLOBAL][global_styling.style_type]:
+            if not condition or global_styling.data.get(condition[0], 0) == condition[1]: 
+                line_out += f"<{html_tag} class='{styling_class if styling_class else ""}'>"
+                open_global_styles.append(html_tag)
+                break
+
+    line_content: str = parsed_line.content
+    for specific_styling in [
+            styling for styling in parsed_line.styling[styling_types.SPECIFIC]
+            if styling.style_type in piece_styles[styling_types.SPECIFIC].keys()
+        ]:
+        if specific_styling.index is None: continue;
+
+        for html_tag, styling_class, condition in piece_styles[styling_types.SPECIFIC][specific_styling.style_type]:
+            if not condition or specific_styling.data.get(condition[0]) == condition[1]:
+                opening_html_tag: str = f"<{html_tag} class='{styling_class if styling_class else ""}'>"
+                closing_html_tag: str = f"</{html_tag}>"
+
+                line_content = line_content[:specific_styling.index[0]] + opening_html_tag + line_content[specific_styling.index[0]:]
+                
+                update_specific_style_indexes(added_indexes=[
+                    (specific_styling.index[0], specific_styling.index[0] + len(opening_html_tag))
+                ], parsed_line=parsed_line)
+
+                line_content = line_content[:specific_styling.index[1]] + closing_html_tag + line_content[specific_styling.index[1]:]
+
+    print(line_content)
+
+
+    for open_html_tag in open_global_styles: line_out += f"</{open_html_tag}>"
+    return f"<p>{line_out}</p> \n"
 
 def render(markdown_path: str) -> None | str:
     html_out: str = str()
@@ -28,26 +68,25 @@ def render(markdown_path: str) -> None | str:
 
     for line_count in range(parser_out.line_count):
         parsed_line, this_open_styles = parser_out.article_tree.search_in_tree(to_find_index=line_count)
-        print(this_open_styles)
         if parsed_line is None: continue
 
         # Closing multiline styles
-        for to_be_closed in [style for style in open_multiline_styles if style not in this_open_styles]:
-            html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}>" # Take html tag for first option (because options are irrelevant)
+        for to_be_closed in compare_styling_lists(first=this_open_styles, second=open_multiline_styles, absend_in_first=True):
+            html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}> \n" # Take html tag for first option (because options are irrelevant)
             open_multiline_styles.remove(to_be_closed)
 
         # Open multiline styles
-        for to_be_opened in [style for style in this_open_styles if style not in open_multiline_styles]:
+        for to_be_opened in compare_styling_lists(first=this_open_styles, second=open_multiline_styles, absend_in_second=True):
             html_piece_tag: str = piece_styles[styling_types.MULTILINE][to_be_opened][0][0]
             html_piece_styling: str | None= piece_styles[styling_types.MULTILINE][to_be_opened][0][1]
 
-            html_out += f"<{html_piece_tag} class='{html_piece_styling if html_piece_styling is not None else ""}'>" # Only take first because no multline styling has options
+            html_out += f"<{html_piece_tag} class='{html_piece_styling if html_piece_styling is not None else ""}'> \n" # Only take first because no multline styling has options
             open_multiline_styles.append(to_be_opened)
 
         html_out += construct_line(parsed_line=parsed_line)
 
     # Close all open multiline styles
-    for to_be_closed in open_multiline_styles: html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}>"; open_multiline_styles.remove(to_be_closed)
+    for to_be_closed in open_multiline_styles: html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}> \n"; open_multiline_styles.remove(to_be_closed)
 
     print(html_out)
     return html_out
