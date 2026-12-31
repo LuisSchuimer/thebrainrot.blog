@@ -13,10 +13,11 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
 from thebrainrot_blog.utils import compare_styling_lists, index_offset
 
 def update_specific_style_indexes(added_indexes: list[tuple[int, int]], parsed_line: line):
+    print(f"{added_indexes=}")
     for index in [styling.index for styling in parsed_line.styling[styling_types.SPECIFIC]]:
+        print(f"{index=}")
         if index is None: continue
         index = index_offset(to_be_offset=index, indexes=added_indexes, removal=False)
-        print(index)
 
 def construct_line(parsed_line: line) -> str:
     open_global_styles: list[str] = list()
@@ -37,20 +38,22 @@ def construct_line(parsed_line: line) -> str:
             styling for styling in parsed_line.styling[styling_types.SPECIFIC]
             if styling.style_type in piece_styles[styling_types.SPECIFIC].keys()
         ]:
-        if specific_styling.index is None: continue;
+        if specific_styling.index is None: continue
 
         for html_tag, styling_class, condition in piece_styles[styling_types.SPECIFIC][specific_styling.style_type]:
             if not condition or specific_styling.data.get(condition[0]) == condition[1]:
                 opening_html_tag: str = f"<{html_tag} class='{styling_class if styling_class else ""}'>"
                 closing_html_tag: str = f"</{html_tag}>"
 
+                line_content = line_content[:specific_styling.index[1]+1] + closing_html_tag + line_content[specific_styling.index[1]+1:]
                 line_content = line_content[:specific_styling.index[0]] + opening_html_tag + line_content[specific_styling.index[0]:]
-                
-                update_specific_style_indexes(added_indexes=[
-                    (specific_styling.index[0], specific_styling.index[0] + len(opening_html_tag))
-                ], parsed_line=parsed_line)
 
-                line_content = line_content[:specific_styling.index[1]] + closing_html_tag + line_content[specific_styling.index[1]:]
+                print(f"{specific_styling.index=}")
+                print(f"{line_content=}")
+                update_specific_style_indexes(added_indexes=[
+                    (specific_styling.index[0], specific_styling.index[0] + len(opening_html_tag)),
+                    (specific_styling.index[1] + len(opening_html_tag) + 2, specific_styling.index[1] + len(opening_html_tag) + len(closing_html_tag) + 1)
+                ], parsed_line=parsed_line)
 
     print(line_content)
 
