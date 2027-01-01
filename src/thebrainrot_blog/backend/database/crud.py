@@ -43,3 +43,12 @@ def db_get_post_feed() -> list[dict[str, str]]:
         "title": post.title,
         "abstract": f"{post.content[:ABSTRACT_LEN]}..."
     } for post in Posts.select()] # type: ignore
+
+if __name__ == "__main__":
+    db_create_post(
+        title="Test",
+        author="Luis Schuimer",
+        content="Test",
+        render_file_path="test.html",
+        markdown_file_path=""
+    )

@@ -9,6 +9,8 @@ from datetime import datetime, timedelta
 from typing import Tuple
 
 from thebrainrot_blog.env import SERVER_SECRET, IS_PRODUCTION
+from thebrainrot_blog.backend.markdown_handler.handler_config import piece_types
+
 
 """
 returns connecting ip addr over cloudflare (if server setup configured as 'production') 
@@ -17,13 +19,29 @@ or normal request ip addr (configured as 'non-production')"
 def get_remote_ip_addr() -> str:
     return request.headers.get("Cf-Connecting-Ip") or "" if IS_PRODUCTION else request.remote_addr or ""
 
-"Shifts index to be correct after removal of multpile others"
-def index_offset(to_be_offset: Tuple[int,int], indexes_to_be_removed: list[Tuple[int,int]]) -> Tuple[int,int]:
-    for removed in indexes_to_be_removed:
-        if removed[1] <= to_be_offset[0]:
-            offset = removed[1] - removed[0]
-            to_be_offset = (to_be_offset[0] - offset, to_be_offset[1] - offset)
+"Shifts index to be correct after removal/addition of multpile others"
+def index_offset(to_be_offset: Tuple[int,int], indexes: list[Tuple[int,int]], removal: bool = True) -> Tuple[int,int]:
+    # indexes refering to indexes that are to be removed
+    # to_be_offset refers to a index that needs to be offset
+    for index in indexes:
+        if index[1] <= to_be_offset[0]:
+            offset = index[1] - index[0]
+            if not removal: offset = -offset
+            to_be_offset = (to_be_offset[0] - offset, to_be_offset[1] - offset) 
     return to_be_offset
+
+"Compares two styling lists and return what is absend in the first or second list"
+def compare_styling_lists(first: list[piece_types], second: list[piece_types], absend_in_first: bool = False, absend_in_second: bool = False) -> list[piece_types]:
+    first, second = first.copy(), second.copy()
+    if first == second: return []
+
+    absend: list[piece_types] = list()
+
+    for item in second if absend_in_first else first:
+        if item in first if absend_in_first else second: (first if absend_in_first else second).remove(item); continue
+        absend.append(item)
+
+    return absend
 
 "Checks if user is logged in and returns the login state"
 def logged_in() -> bool | None:

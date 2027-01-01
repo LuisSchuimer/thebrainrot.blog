@@ -1,5 +1,4 @@
-from os import path
-from typing import Union, Tuple
+from typing import Union
 
 from thebrainrot_blog.backend.markdown_handler.parse_markdown import (
     parse, 
@@ -9,99 +8,93 @@ from thebrainrot_blog.backend.markdown_handler.parse_markdown import (
 from thebrainrot_blog.backend.markdown_handler.handler_config import (
     piece_styles,
     piece_types,
-    styling_types,
-    data_types,
-    styling_association
+    styling_types
 )
+from thebrainrot_blog.utils import compare_styling_lists
 
-#! Rewrite because O(c*l)
-def _check_associated_styling(current_line: line, char_index: int) -> list[Tuple[piece_types, styling_association]]:
-    associated_styling: list[Tuple[piece_types, styling_association]] = list()
-    for styling_type in current_line.styling[styling_types.SPECIFIC]:
-        if styling_type.index is None: continue
+#! Potential rewrite if required
+def update_specific_style_indexes(lens_added: list[tuple[int, int]], parsed_line: line) -> line:
+    for styling in parsed_line.styling[styling_types.SPECIFIC]:
+        if styling.index is None: continue
+        for added in lens_added:
+            if styling.index[0] >= added[0]: styling.index = (styling.index[0] + added[1], styling.index[1] + added[1])
 
-        if char_index == styling_type.index[0]: associated_styling.append((styling_type.style_type, styling_association.STARTS))
-        elif char_index < styling_type.index[1] and char_index > styling_type.index[0]: associated_styling.append((styling_type.style_type, styling_association.CONTAINS))
-        elif char_index == styling_type.index[1]: associated_styling.append((styling_type.style_type, styling_association.ENDS))
+    return parsed_line
 
-    return associated_styling
+def construct_line(parsed_line: line) -> str:
+    open_global_styles: list[str] = list()
+    line_out: str = str()
 
-def render(markdown_path: str) -> None | str:
+    for global_styling in [
+            styling for styling in parsed_line.styling[styling_types.GLOBAL] 
+            if styling.style_type in piece_styles[styling_types.GLOBAL].keys()
+        ]:
+        for html_tag, styling_class, condition in piece_styles[styling_types.GLOBAL][global_styling.style_type]:
+            if not condition or global_styling.data.get(condition[0], 0) == condition[1]: 
+                line_out += f"<{html_tag} class='{styling_class if styling_class else ""}'>"
+                open_global_styles.append(html_tag)
+                break
+
+    line_content: str = parsed_line.content
+    for specific_styling in [
+            styling for styling in parsed_line.styling[styling_types.SPECIFIC]
+            if styling.style_type in piece_styles[styling_types.SPECIFIC].keys()
+        ]:
+        if specific_styling.index is None: continue
+
+        for html_tag, styling_class, condition in piece_styles[styling_types.SPECIFIC][specific_styling.style_type]:
+            if not condition or specific_styling.data.get(condition[0]) == condition[1]:
+                opening_html_tag: str = f"<{html_tag} class='{styling_class if styling_class else ""}'>"
+                closing_html_tag: str = f"</{html_tag}>"
+
+                line_content = line_content[:specific_styling.index[0]] + opening_html_tag + line_content[specific_styling.index[0]:]
+
+                parsed_line = update_specific_style_indexes(lens_added=[
+                    (specific_styling.index[0], len(opening_html_tag)),
+                ], parsed_line=parsed_line)
+
+                line_content = line_content[:specific_styling.index[1]+1] + closing_html_tag + line_content[specific_styling.index[1]+1:]
+
+                parsed_line = update_specific_style_indexes(lens_added=[
+                    (specific_styling.index[1], len(closing_html_tag))
+                ], parsed_line=parsed_line)
+
+    line_out += line_content
+    for open_html_tag in open_global_styles: line_out += f"</{open_html_tag}>"
+    return f"<p>{line_out}</p> \n"
+
+def render(markdown_path: str) -> str:
     html_out: str = str()
-    if not path.isfile(markdown_path): return None
 
-    article_out: Union[article, None] = parse(markdown_article_path=markdown_path)
-    if article_out is None: return article_out
+    parser_out: Union[article, None] = parse(markdown_article_path=markdown_path)
+    if parser_out is None: return ""
 
-    open_styles: dict[styling_types, list[Tuple[piece_types, int]]] = {
-        styling_types.GLOBAL: list(),
-        styling_types.SPECIFIC: list()
-    }
+    open_multiline_styles: list[piece_types] = list()
 
-    for line_count, line in enumerate(article_out.lines):
+    for line_count in range(parser_out.line_count):
+        parsed_line, this_open_styles = parser_out.article_tree.search_in_tree(to_find_index=line_count)
+        if parsed_line is None: continue
 
-        # Start with global styling types
-        for current_style_type, styling_options in piece_styles[styling_types.GLOBAL].items():
-            for global_styling in line.styling[styling_types.GLOBAL]:
-                if global_styling.style_type is current_style_type:
+        # Closing multiline styles
+        for to_be_closed in compare_styling_lists(first=this_open_styles, second=open_multiline_styles, absend_in_first=True):
+            html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}> \n" # Take html tag for first option (because options are irrelevant)
+            open_multiline_styles.remove(to_be_closed)
 
-                    match global_styling.style_type:
-                        case piece_types.BLOCKQUOTE:
-                            if (
-                                line_count != 0 
-                                and data_types.BLOCKQUOTE_DEEPNESS in article_out.lines[line_count-1].data.keys()
-                                and article_out.lines[line_count-1].data[data_types.BLOCKQUOTE_DEEPNESS] is line.data[data_types.BLOCKQUOTE_DEEPNESS]
-                            ): continue
+        # Open multiline styles
+        for to_be_opened in compare_styling_lists(first=this_open_styles, second=open_multiline_styles, absend_in_second=True):
+            html_piece_tag: str = piece_styles[styling_types.MULTILINE][to_be_opened][0][0]
+            html_piece_styling: str | None= piece_styles[styling_types.MULTILINE][to_be_opened][0][1]
 
-                        case _: pass
+            html_out += f"<{html_piece_tag} class='{html_piece_styling if html_piece_styling is not None else ""}'> \n" # Only take first because no multline styling has options
+            open_multiline_styles.append(to_be_opened)
 
-                    for count, (element, style_class, condition) in enumerate(styling_options):
-                        if condition is None or condition[0] in global_styling.data.keys() and condition[1] == global_styling.data[condition[0]]:
-                            open_styles[styling_types.GLOBAL].append((global_styling.style_type, count))
-                            html_out += f"<{element} {f"class='{style_class}'>" if style_class else ">"}"
-                            break
+        html_out += construct_line(parsed_line=parsed_line)
 
-        if len(line.content) == 0: html_out += "<br>"
-        else:
-            html_out += "<p>"
-            for count, char in enumerate(line.content):
-                char_written: bool = False
-                associated_styling_pieces = _check_associated_styling(current_line=line, char_index=count)
+    # Close all open multiline styles
+    for to_be_closed in open_multiline_styles: html_out += f"</{piece_styles[styling_types.MULTILINE][to_be_closed][0][0]}> \n"; open_multiline_styles.remove(to_be_closed)
 
-                if len(associated_styling_pieces) == 0:
-                    html_out += char
-                    continue
-
-                for styling_piece, association in associated_styling_pieces:
-                        if association in [styling_association.ENDS, styling_association.STARTS]:
-                            if association is styling_association.ENDS: html_out += char; char_written = True
-                            html_out += f"<{"/" if association is styling_association.ENDS else ""}{piece_styles[styling_types.SPECIFIC][styling_piece][0][0]}{f" class='{piece_styles[styling_types.SPECIFIC][styling_piece][0][1]}'" if association is not styling_association.ENDS else ""}>"
-
-                if not char_written: html_out += char
-
-            html_out += "</p>"
-
-        indexes_removed: list[int] = list()
-        index: int = len(open_styles[styling_types.GLOBAL]) -1
-        for to_close, styling_option_index in list(reversed(open_styles[styling_types.GLOBAL])):
-            match to_close:
-                case piece_types.BLOCKQUOTE:
-                    if (
-                        line_count != len(article_out.lines)
-                        and data_types.BLOCKQUOTE_DEEPNESS in line.data.keys()
-                        and data_types.BLOCKQUOTE_DEEPNESS in article_out.lines[line_count+1].data.keys()
-
-                        and line.data[data_types.BLOCKQUOTE_DEEPNESS] is article_out.lines[line_count+1].data[data_types.BLOCKQUOTE_DEEPNESS]
-                    ): continue
-                case _: pass
-
-            html_out += f"</{piece_styles[styling_types.GLOBAL][to_close][styling_option_index][0]}>"
-            indexes_removed.append(index)
-            index -= 1
-
-        for index in indexes_removed: open_styles[styling_types.GLOBAL].pop(index)
-
+    print(html_out)
     return html_out
 
 if __name__ == "__main__":
-    print(open("./src/thebrainrot_blog/templates/posts/db_test.html", "w").write(str(render("./test.md"))))
+    open("./src/thebrainrot_blog/templates/posts/test.html","w").write(render("./test.md"))

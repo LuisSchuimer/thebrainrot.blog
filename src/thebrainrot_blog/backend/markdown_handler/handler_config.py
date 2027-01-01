@@ -30,16 +30,9 @@ class styling_types(Enum):
     """
 
     GLOBAL = "global"
+    MULTILINE = "multiline"
     SPECIFIC = "specific"
 
-class styling_association(Enum):
-    """
-        Defines the association a piece of text has to a styling type
-    """
-
-    STARTS = "starts"
-    ENDS = "ends"
-    CONTAINS = "contains"
 class data_types(Enum):
     """
         data types that can be used on specific styling types that 
@@ -48,18 +41,28 @@ class data_types(Enum):
 
     REFERENCE = "reference"
     CHECKED = "checked"
+    DEEPNESS = "deepness"
     HAS_TASK = "has_tast"
     TITLE_SIZE = "title_size"
-    BLOCKQUOTE_DEEPNESS = "blockquote_deepness"
 
+    "For article tree construct"
+    NODE = "node"
+    LINE = "line"
+    NONE = "none"
+
+"Styling piece objects that can occur over multiple lines"
+multiline_styling_pieces: list[piece_types] = [
+    piece_types.BLOCKQUOTE,
+    piece_types.BULLET
+]
 
 "Regex identification codes for all piece types"
 piece_seqences: dict[styling_types, dict[piece_types, str]] = {
     styling_types.GLOBAL: {
-        piece_types.BLOCKQUOTE: r"^>.*",
         piece_types.TITLE: r"^[#]{1,6}$",
-        piece_types.BULLET: r"^-",
-        piece_types.HORIZONTAL_RULES: r"^\*\*\*$"
+        piece_types.HORIZONTAL_RULES: r"^\*\*\*$",
+        piece_types.BLOCKQUOTE: r"^>.*",
+        piece_types.BULLET: r"^-"
     },
     styling_types.SPECIFIC: {
         piece_types.BOLD: r"[\*]{2}",
@@ -76,7 +79,6 @@ piece_seqences: dict[styling_types, dict[piece_types, str]] = {
 # global or specific styling -> (piece type, (element, styling, if needed condition))
 piece_styles: dict[styling_types, dict[piece_types, list[Tuple[str, Union[str, None], Union[Tuple[data_types, int], None]]]]] = {
     styling_types.GLOBAL: {
-        piece_types.BLOCKQUOTE: [('div', 'p-4 bg-neutral-400 border border-solid rounded', None)],
         piece_types.TITLE: [
             ('div', "text-3xl font-bold", (data_types.TITLE_SIZE, 1)),
             ("div", "text-2xl font-bold", (data_types.TITLE_SIZE, 2)),
@@ -84,7 +86,14 @@ piece_styles: dict[styling_types, dict[piece_types, list[Tuple[str, Union[str, N
             ("div", "text-lg font-bold", (data_types.TITLE_SIZE, 4)),
             ("div", "font-extrabold", (data_types.TITLE_SIZE, 5)),
             ("div", "font-bold", (data_types.TITLE_SIZE, 6)),
+        ],
+        piece_types.BULLET: [
+            ("li", None, None)
         ]
+    },
+    styling_types.MULTILINE: {
+        piece_types.BLOCKQUOTE: [('div', 'p-4 bg-neutral-400 border border-solid rounded', None)],
+        piece_types.BULLET: [('ul', "list-disc", None)]
     },
     styling_types.SPECIFIC: {
         piece_types.BOLD: [("span", "font-bold", None)],
