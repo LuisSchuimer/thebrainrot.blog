@@ -10,14 +10,16 @@ from thebrainrot_blog.backend.markdown_handler.handler_config import (
     piece_types,
     styling_types
 )
-from thebrainrot_blog.utils import compare_styling_lists, index_offset
+from thebrainrot_blog.utils import compare_styling_lists
 
-def update_specific_style_indexes(added_indexes: list[tuple[int, int]], parsed_line: line):
-    print(f"{added_indexes=}")
-    for index in [styling.index for styling in parsed_line.styling[styling_types.SPECIFIC]]:
-        print(f"{index=}")
-        if index is None: continue
-        index = index_offset(to_be_offset=index, indexes=added_indexes, removal=False)
+#! Potential rewrite if required
+def update_specific_style_indexes(lens_added: list[tuple[int, int]], parsed_line: line) -> line:
+    for styling in parsed_line.styling[styling_types.SPECIFIC]:
+        if styling.index is None: continue
+        for added in lens_added:
+            if styling.index[0] >= added[0]: styling.index = (styling.index[0] + added[1], styling.index[1] + added[1])
+
+    return parsed_line
 
 def construct_line(parsed_line: line) -> str:
     open_global_styles: list[str] = list()
@@ -45,27 +47,27 @@ def construct_line(parsed_line: line) -> str:
                 opening_html_tag: str = f"<{html_tag} class='{styling_class if styling_class else ""}'>"
                 closing_html_tag: str = f"</{html_tag}>"
 
-                line_content = line_content[:specific_styling.index[1]+1] + closing_html_tag + line_content[specific_styling.index[1]+1:]
                 line_content = line_content[:specific_styling.index[0]] + opening_html_tag + line_content[specific_styling.index[0]:]
 
-                print(f"{specific_styling.index=}")
-                print(f"{line_content=}")
-                update_specific_style_indexes(added_indexes=[
-                    (specific_styling.index[0], specific_styling.index[0] + len(opening_html_tag)),
-                    (specific_styling.index[1] + len(opening_html_tag) + 2, specific_styling.index[1] + len(opening_html_tag) + len(closing_html_tag) + 1)
+                parsed_line = update_specific_style_indexes(lens_added=[
+                    (specific_styling.index[0], len(opening_html_tag)),
                 ], parsed_line=parsed_line)
 
-    print(line_content)
+                line_content = line_content[:specific_styling.index[1]+1] + closing_html_tag + line_content[specific_styling.index[1]+1:]
 
+                parsed_line = update_specific_style_indexes(lens_added=[
+                    (specific_styling.index[1], len(closing_html_tag))
+                ], parsed_line=parsed_line)
 
+    line_out += line_content
     for open_html_tag in open_global_styles: line_out += f"</{open_html_tag}>"
     return f"<p>{line_out}</p> \n"
 
-def render(markdown_path: str) -> None | str:
+def render(markdown_path: str) -> str:
     html_out: str = str()
 
     parser_out: Union[article, None] = parse(markdown_article_path=markdown_path)
-    if parser_out is None: return parser_out
+    if parser_out is None: return ""
 
     open_multiline_styles: list[piece_types] = list()
 
@@ -94,4 +96,5 @@ def render(markdown_path: str) -> None | str:
     print(html_out)
     return html_out
 
-render("./test.md")
+if __name__ == "__main__":
+    open("./src/thebrainrot_blog/templates/posts/test.html","w").write(render("./test.md"))

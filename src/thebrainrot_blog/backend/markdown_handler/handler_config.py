@@ -86,11 +86,14 @@ piece_styles: dict[styling_types, dict[piece_types, list[Tuple[str, Union[str, N
             ("div", "text-lg font-bold", (data_types.TITLE_SIZE, 4)),
             ("div", "font-extrabold", (data_types.TITLE_SIZE, 5)),
             ("div", "font-bold", (data_types.TITLE_SIZE, 6)),
+        ],
+        piece_types.BULLET: [
+            ("li", None, None)
         ]
     },
     styling_types.MULTILINE: {
         piece_types.BLOCKQUOTE: [('div', 'p-4 bg-neutral-400 border border-solid rounded', None)],
-        piece_types.BULLET: [('ul', None, None)]
+        piece_types.BULLET: [('ul', "list-disc", None)]
     },
     styling_types.SPECIFIC: {
         piece_types.BOLD: [("span", "font-bold", None)],
